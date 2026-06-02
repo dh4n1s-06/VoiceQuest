@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceQuest: Voice Acting Academy</title>
+    <style>
+        /* --- DESIGN SYSTEM & CINEMATIC THEME --- */
+        :root {
+            --bg-dark: #0a0a0c;
+            --surface-dark: #141419;
+            --gold: #ecc94b;
+            --gold-glow: rgba(236, 201, 75, 0.3);
+            --neon-blue: #38bdf8;
+            --neon-green: #4ade80;
+            --neon-red: #f87171;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            background-image: radial-gradient(circle at 50% 30%, #1e1b4b 0%, var(--bg-dark) 70%);
+        }
+
+        /* --- GAME CONTAINER --- */
+        #game-frame {
+            width: 900px;
+            height: 650px;
+            background-color: var(--surface-dark);
+            border: 2px solid var(--gold);
+            border-radius: 16px;
+            box-shadow: 0 0 30px var(--gold-glow), inset 0 0 20px rgba(0,0,0,0.8);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- DASHBOARD HEADER --- */
+        #game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 25px;
+            background: rgba(10, 10, 12, 0.8);
+            border-bottom: 1px solid rgba(236, 201, 75, 0.2);
+            font-size: 0.95rem;
+            letter-spacing: 0.5px;
+        }
+
+        .hud-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hud-val {
+            color: var(--gold);
+            font-weight: bold;
+            text-shadow: 0 0 8px var(--gold-glow);
+        }
+
+        #badge-tag {
+            background: linear-gradient(90deg, #b45309, var(--gold));
+            color: #000;
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+        }
+
+        /* --- SCREEN CONTROLLER --- */
+        .screen {
+            flex: 1;
+            display: none;
+            padding: 40px;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            position: absolute;
+            top: 60px; bottom: 0; left: 0; right: 0;
+        }
+
+        .screen.active {
+            display: flex;
+            animation: fadeIn 0.5s ease forwards;
+        }
+
+        /* --- ANIMATIONS --- */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes pulse-record {
+            0% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.5); }
+            70% { box-shadow: 0 0 0 15px rgba(248, 113, 113, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0); }
+        }
+
+        @keyframes audio-wave {
+            0%, 100% { height: 10px; }
+            50% { height: 45px; }
+        }
+
+        .shake {
+            animation: UIshake 0.4s ease;
+        }
+        @keyframes UIshake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+
+        /* --- TYPOGRAPHY & ASSETS --- */
+        h1.title-logo {
+            font-size: 4rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, #fff 30%, var(--gold));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5));
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1.25rem;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            margin-top: -5px;
+            margin-bottom: 35px;
+        }
+
+        p.narrative {
+            font-size: 1.2rem;
+            max-width: 650px;
+            line-height: 1.6;
+            color: #d1d5db;
+            margin-bottom: 25px;
+        }
+
+        /* --- UI ELEMENTS / INTERACTIVES --- */
+        .action-btn {
+            background: linear-gradient(135deg, var(--gold) 0%, #d97706 100%);
+            color: #000;
+            border: none;
+            padding: 14px 36px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            border-radius: 30px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 15px rgba(236, 201, 75, 0.2);
+        }
+
+        .action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(236, 201, 75, 0.4);
+            background: linear-gradient(135deg, #fff 0%, var(--gold) 100%);
+        }
+
+        .info-card {
+            background: rgba(25, 25, 35, 0.7);
+            border: 1px solid rgba(236, 201, 75, 0.2);
+            padding: 25px;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 650px;
+            text-align: left;
+            margin-bottom: 30px;
+        }
+
+        /* --- MULTIPLE CHOICE GRID --- */
+        .quiz-container {
+            width: 100%;
+            max-width: 700px;
+        }
+
+        .audio-booth-ui {
+            background: #0f172a;
+            border: 2px dashed #334155;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .speaker-icon {
+            font-size: 2rem;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .speaker-icon:hover { transform: scale(1.15); }
+
+        .mcq-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .choice-node {
+            background: #1e1e24;
+            border: 1px solid #374151;
+            color: var(--text-main);
+            padding: 16px;
+            border-radius: 8px;
+            font-size: 1.05rem;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+            text-align: center;
+        }
+
+        .choice-node:hover {
+            background: #2a2a35;
+            border-color: var(--gold);
+        }
+
+        .choice-node.correct-state {
+            background: rgba(74, 222, 128, 0.15) !important;
+            border-color: var(--neon-green) !important;
+            color: var(--neon-green);
+        }
+
+        .choice-node.wrong-state {
+            background: rgba(248, 113, 113, 0.15) !important;
+            border-color: var(--neon-red) !important;
+            color: var(--neon-red);
+        }
+
+        #feedback-banner {
+            min-height: 50px;
+            font-size: 1.15rem;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        /* --- DUBBING STUDIO ELEMENTS --- */
+        .studio-layout {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 700px;
+        }
+
+        .video-box-placeholder {
+            width: 100%;
+            height: 240px;
+            background: #000;
+            border-radius: 8px;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 1px solid #27272a;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+        }
+
+        .script-teleprompter {
+            background: rgba(236, 201, 75, 0.08);
+            border-left: 4px solid var(--gold);
+            padding: 15px 25px;
+            font-size: 1.4rem;
+            font-style: italic;
+            font-weight: 600;
+            width: 100%;
+            text-align: center;
+            margin-bottom: 25px;
+            color: #fff;
+        }
+
+        .record-trigger {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: var(--neon-red);
+            border: 4px solid var(--surface-dark);
+            cursor: pointer;
+            outline: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.2s;
+        }
+
+        .record-trigger.recording {
+            animation: pulse-record 1.5s infinite;
+            background: #ef4444;
+        }
+
+        /* --- VISUAL WAVEFORM SIMULATION --- */
+        .wave-wrapper {
+            display: none;
+            align-items: center;
+            gap: 4px;
+            height: 50px;
+            margin: 15px 0;
+        }
+        .wave-wrapper.active { display: flex; }
+        .bar {
+            width: 4px;
+            height: 10px;
+            background: var(--neon-red);
+            border-radius: 2px;
+        }
+        .record-trigger.recording + .wave-wrapper .bar {
+            animation: audio-wave 0.5s ease-in-out infinite alternate;
+        }
+        /* Stagger wave bar delays */
+        .bar:nth-child(2) { animation-delay: 0.1s !important; }
+        .bar:nth-child(3) { animation-delay: 0.2s !important; }
+        .bar:nth-child(4) { animation-delay: 0.3s !important; }
+        .bar:nth-child(5) { animation-delay: 0.4s !important; }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-frame">
+        <header id="game-header">
+            <div class="hud-item">🎬 Scene: <span id="scene-idx" class="hud-val">1/12</span></div>
+            <div class="hud-item">⭐ Score: <span id="score-val" class="hud-val">0</span></div>
+            <div class="hud-item">🔥 Streak: <span id="streak-val" class="hud-val">0</span></div>
+            <div class="hud-item"><span id="badge-tag">Intonation Recruit</span></div>
+        </header>
+
+        <div id="scr-title" class="screen active">
+            <h1 class="title-logo">🎭 VoiceQuest</h1>
+            <div class="subtitle">Voice Acting Academy</div>
+            <button class="action-btn" onclick="navTo('scr-welcome')">Enter Academy</button>
+        </div>
+
+        <div id="scr-welcome" class="screen">
+            <h2 style="color: var(--gold); margin-bottom: 15px;">"Lights. Camera. Action!"</h2>
+            <p class="narrative">Welcome, future voice actor, to VoiceQuest Academy!<br><br>Today, your mission is to bring iconic cinema scenes to life using the structural power of character intonation.</p>
+            <button class="action-btn" onclick="navTo('scr-info')">Start Training</button>
+        </div>
+
+        <div id="scr-info" class="screen">
+            <h2 style="margin-bottom: 20px;">🎤 The Voice Actor's Tool: Intonation</h2>
+            <div class="info-card">
+                <p style="margin-bottom: 12px; font-size: 1.05rem;">Intonation is the **rise and fall** of your voice pitch when speaking. It's essentially the natural melody of vocal speech.</p>
+                <p style="margin-bottom: 12px;">By altering pitch shifts, word stretching, and volume variance, you completely swap intent.</p>
+                <p style="font-weight: 600; color: var(--gold); margin-top: 15px; margin-bottom: 5px;">Example Variant: "Fine."</p>
+                <ul style="list-style-type: none; padding-left: 10px; display: flex; gap: 20px;">
+                    <li>😊 Up-Pitch: Happy</li>
+                    <li>😠 Flat-Loud: Angry</li>
+                    <li>😢 Falling-Drawn: Sad</li>
+                </ul>
+            </div>
+            <button class="action-btn" onclick="startAcademyModules()">Begin Production</button>
+        </div>
+
+        <div id="scr-quiz" class="screen">
+            <h2 style="margin-bottom: 10px;">🎧 Auditory Evaluation</h2>
+            <p style="color: var(--text-muted); margin-bottom: 25px;">Listen carefully to the voice tracking model and target its emotional core.</p>
+            
+            <div class="quiz-container">
+                <div class="audio-booth-ui">
+                    <div class="speaker-icon" onclick="triggerVoiceSynthesis()">🔊</div>
+                    <span style="font-weight: 500; letter-spacing: 0.5px;">Click to Play Script Delivery Model</span>
+                </div>
+
+                <div class="mcq-grid" id="choices-box">
+                    </div>
+
+                <div id="feedback-banner"></div>
+                <button class="action-btn" id="quiz-continue-btn" style="display:none;" onclick="navTo('scr-dub')">Unlock Movie Stage</button>
+            </div>
+        </div>
+
+        <div id="scr-dub" class="screen">
+            <h2 style="margin-bottom: 5px; color: var(--neon-blue);">🎬 Live Dubbing Stage</h2>
+            <p style="color: var(--text-muted); margin-bottom: 20px;" id="dub-meta-title">Scene Stage</p>
+
+            <div class="studio-layout">
+                <div class="video-box-placeholder">
+                    <span style="font-size: 3rem; opacity: 0.25;">🎬</span>
+                    <div style="position: absolute; bottom: 15px; color: var(--gold); font-size: 0.85rem; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; background: rgba(0,0,0,0.6); padding: 4px 12px; border-radius: 4px;">
+                        Screen Playback Target Stream
+                    </div>
+                </div>
+
+                <p style="font-size: 0.9rem; text-transform: uppercase; color: var(--gold); font-weight: bold; margin-bottom: 5px; letter-spacing: 1px;">Your Line to Speak:</p>
+                <div class="script-teleprompter" id="script-line-display">"Prompt Line"</div>
+
+                <button class="record-trigger" id="mic-node" onclick="toggleRecordingSession()"></button>
+                
+                <div class="wave-wrapper" id="wave-box">
+                    <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+                </div>
+
+                <div id="dub-critique-panel" style="margin-top: 15px; font-weight: 500; min-height: 40px; color: var(--neon-blue);"></div>
+                <button class="action-btn" id="dub-continue-btn" style="display:none; margin-top: 15px;" onclick="progressToNextScene()">Next Academy Stage</button>
+            </div>
+        </div>
+
+        <div id="scr-victory" class="screen">
+            <h1 class="title-logo" style="font-size: 3.5rem; color: var(--gold);">🎓 Academy Graduate</h1>
+            <div class="subtitle" style="margin-bottom: 15px;">Certification Concluded</div>
+            <p class="narrative" id="final-score-report">Amazing work! You've successfully processed through the entire audio archive.</p>
+            <button class="action-btn" onclick="resetGameSession()">Re-verify Session</button>
+        </div>
+    </div>
+
+    <script>
+        // --- MODULAR DATA DIRECTORY ---
+        const SCENE_DATABASE = [
+            { film: "Bridgerton", line: "Do you love me?", target: "Desperate", options: ["Desperate", "Angry", "Sarcastic", "Anxious"] },
+            { film: "Frozen", line: "Marriage?", target: "Confused", options: ["Excited", "Confused", "Suspicious", "Shocked"] },
+            { film: "Avengers", line: "I don't feel so good.", target: "Fear", options: ["Sad", "Guilty", "Fear", "Anxious"] },
+            { film: "Rush Hour", line: "Shut up!", target: "Angry", options: ["Angry", "Sarcastic", "Shocked", "Desperate"] },
+            { film: "Despicable Me", line: "What about this?", target: "Curious", options: ["Curious", "Confused", "Suspicious", "Excited"] },
+            { film: "Barbie", line: "What are you doing here?!", target: "Shocked", options: ["Angry", "Shocked", "Curious", "Fear"] },
+            { film: "Mean Girls", line: "So you agree?", target: "Sarcastic", options: ["Sarcastic", "Guilty", "Anxious", "Curious"] },
+            { film: "Angry Birds", line: "They are hatching!", target: "Excited", options: ["Excited", "Shocked", "Desperate", "Confused"] },
+            { film: "Inside Out", line: "Take her to the moon for me.", target: "Sad", options: ["Sad", "Fear", "Guilty", "Anxious"] },
+            { film: "Tangled", line: "So what do you want with my hair?", target: "Suspicious", options: ["Suspicious", "Curious", "Sarcastic", "Confused"] },
+            { film: "Lion King", line: "I was just trying to be brave like you...", target: "Guilty", options: ["Guilty", "Sad", "Anxious", "Fear"] },
+            { film: "Inside Out", line: "I'm not good enough.", target: "Anxious", options: ["Anxious", "Desperate", "Sad", "Guilty"] }
+        ];
+
+        // QUALITATIVE SPEECH FEEDBACK RESOURCE LIST
+        const EVALUATION_QUOTES = [
+            "Amazing core delivery! You matched the intonation metrics perfectly.",
+            "Excellent dynamic sweep! Your tone captures real high-fidelity emotion.",
+            "Incredible performance! The acoustic stress matches professional dubbing standards.",
+            "Fantastic tone adjustment! You captured character nuance flawlessly."
+        ];
+
+        // --- SESSION STATE VARIABLES ---
+        let currentSceneIndex = 0;
+        let score = 0;
+        let streak = 0;
+        let attemptCounter = 0;
+        let isRecording = false;
+
+        // --- CORE NAVIGATION PLATFORM ---
+        function navTo(screenId) {
+            document.querySelectorAll('.screen').forEach(scr => scr.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function updateHUD() {
+            document.getElementById('scene-idx').innerText = `${currentSceneIndex + 1}/${SCENE_DATABASE.length}`;
+            document.getElementById('score-val').innerText = score;
+            document.getElementById('streak-val').innerText = streak;
+
+            // STREAK BADGE CONTROLLER EVALUATION
+            let badge = "Intonation Recruit";
+            if (streak >= 12) badge = "🟡 Voice Acting Legend";
+            else if (streak >= 9) badge = "🟣 Drama Queen";
+            else if (streak >= 6) badge = "🔵 Confident Speaker";
+            else if (streak >= 3) badge = "🟢 Intonation Rookie";
+            
+            document.getElementById('badge-tag').innerText = badge;
+        }
+
+        // --- MODULE RUNTIME MANAGEMENT ---
+        function startAcademyModules() {
+            currentSceneIndex = 0;
+            score = 0;
+            streak = 0;
+            initiateQuizStage();
+        }
+
+        function initiateQuizStage() {
+            attemptCounter = 0;
+            updateHUD();
+            
+            // Clear prior states
+            document.getElementById('feedback-banner').innerText = "";
+            document.getElementById('quiz-continue-btn').style.display = "none";
+            
+            const activeData = SCENE_DATABASE[currentSceneIndex];
+            const choicesBox = document.getElementById('choices-box');
+            choicesBox.innerHTML = ""; // Wipe elements Clean
+
+            // Generate MCQ Interactive elements
+            activeData.options.forEach(opt => {
+                const btn = document.createElement('div');
+                btn.className = "choice-node";
+                btn.innerText = opt;
+                btn.onclick = () => verifyMCQChoice(btn, opt, activeData.target);
+                choicesBox.appendChild(btn);
+            });
+
+            navTo('scr-quiz');
+            // Auto trigger speech model upon transition
+            setTimeout(triggerVoiceSynthesis, 400);
+        }
+
+        // --- TTS SPEECH SIMULATOR MODULE ---
+        function triggerVoiceSynthesis() {
+            const currentItem = SCENE_DATABASE[currentSceneIndex];
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel(); // Stop overlap runs
+                const speechObject = new SpeechSynthesisUtterance(currentItem.line);
+                
+                // Emulate character inflection differences via modulation routing rules
+                switch (currentItem.target) {
+                    case "Desperate": speechObject.rate = 0.85; speechObject.pitch = 1.2; break;
+                    case "Confused": speechObject.rate = 0.9; speechObject.pitch = 1.3; break;
+                    case "Fear": speechObject.rate = 1.1; speechObject.pitch = 1.4; break;
+                    case "Angry": speechObject.rate = 1.2; speechObject.pitch = 0.7; break;
+                    case "Sarcastic": speechObject.rate = 0.8; speechObject.pitch = 0.9; break;
+                    case "Excited": speechObject.rate = 1.2; speechObject.pitch = 1.5; break;
+                    default: speechObject.rate = 1.0; speechObject.pitch = 1.0;
+                }
+                window.speechSynthesis.speak(speechObject);
+            }
+        }
+
+        // --- COMPREHENSION VERIFICATION SYSTEM ---
+        function verifyMCQChoice(selectedElement, pickedVal, accurateTarget) {
+            if (selectedElement.classList.contains('correct-state') || selectedElement.classList.contains('wrong-state')) return;
+
+            const banner = document.getElementById('feedback-banner');
+            attemptCounter++;
+
+            if (pickedVal === accurateTarget) {
+                selectedElement.classList.add('correct-state');
+                // Lock out remaining options
+                document.querySelectorAll('.choice-node').forEach(node => {
+                    if(!node.classList.contains('correct-state')) node.style.pointerEvents = "none";
+                });
+
+                // Scoring calculations
+                if (attemptCounter === 1) {
+                    score += 10;
+                    streak++;
+                    banner.innerHTML = `<span style="color: var(--neon-green)">🎉 Excellent! First Attempt Accuracy (+10 Points)</span>`;
+                } else if (attemptCounter === 2) {
+                    score += 5;
+                    streak++;
+                    banner.innerHTML = `<span style="color: var(--neon-green)">🎉 Well Done! Second Attempt Resolution (+5 Points)</span>`;
+                }
+
+                updateHUD();
+                document.getElementById('quiz-continue-btn').style.display = "inline-block";
+            } else {
+                selectedElement.classList.add('wrong-state');
+                document.getElementById('game-frame').classList.add('shake');
+                setTimeout(() => document.getElementById('game-frame').classList.remove('shake'), 400);
+
+                streak = 0; // Reset streak on error
+                updateHUD();
+
+                if (attemptCounter >= 2) {
+                    banner.innerHTML = `<span style="color: var(--neon-red)">🎭 Dynamic hint: Listen to the vocal speed and pitch variation again.</span>`;
+                } else {
+                    banner.innerHTML = `<span style="color: var(--neon-red)">❌ Intonation mismatch. Try another choice!</span>`;
+                }
+            }
+        }
+
+        // --- THE DUBBING MICROPHONE INTERACTION INTERFACE ---
+        function setupDubbingStage() {
+            const dataNode = SCENE_DATABASE[currentSceneIndex];
+            document.getElementById('dub-meta-title').innerText = `Production Target Archive: ${dataNode.film}`;
+            document.getElementById('script-line-display').innerText = `"${dataNode.line}"`;
+            
+            // Clean interface states
+            document.getElementById('dub-critique-panel').innerText = "";
+            document.getElementById('dub-continue-btn').style.display = "none";
+            document.getElementById('mic-node').className = "record-trigger";
+            document.getElementById('wave-box').classList.remove('active');
+            isRecording = false;
+        }
+
+        function toggleRecordingSession() {
+            const micBtn = document.getElementById('mic-node');
+            const waveBox = document.getElementById('wave-box');
+            const feedbackText = document.getElementById('dub-critique-panel');
+
+            if (!isRecording) {
+                // Begin dynamic simulation recording session
+                isRecording = true;
+                micBtn.classList.add('recording');
+                waveBox.classList.add('active');
+                feedbackText.innerText = "🎙️ Broadcasting Capture Active... Speak Now!";
+                
+                // Enforce automation completion endpoint after 3 seconds
+                setTimeout(() => {
+                    if (isRecording) stopRecordingSession();
+                }, 3000);
+            } else {
+                stopRecordingSession();
+            }
+        }
+
+        function stopRecordingSession() {
+            isRecording = false;
+            document.getElementById('mic-node').classList.remove('recording');
+            document.getElementById('wave-box').classList.remove('active');
+            
+            // Output encouraging, non-binary, production qualitative feedback evaluation
+            const randomAssessment = EVALUATION_QUOTES[Math.floor(Math.random() * EVALUATION_QUOTES.length)];
+            document.getElementById('dub-critique-panel').innerHTML = `🟢 <span style="color: var(--text-main);">${randomAssessment}</span>`;
+            document.getElementById('dub-continue-btn').style.display = "inline-block";
+        }
+
+        // --- STAGE FLOW ITERATOR CONTROLLER ---
+        function progressToNextScene() {
+            currentSceneIndex++;
+            if (currentSceneIndex < SCENE_DATABASE.length) {
+                initiateQuizStage();
+            } else {
+                // Game Loop Conclusion
+                document.getElementById('final-score-report').innerText = `Outstanding! You successfully graduated through all production tracks with a final score structural evaluation tally of ${score} points!`;
+                navTo('scr-victory');
+            }
+        }
+
+        function resetGameSession() {
+            currentSceneIndex = 0;
+            score = 0;
+            streak = 0;
+            navTo('scr-title');
+            updateHUD();
+        }
+
+        // Overrides standard direct button navs to configure submodules automatically
+        window.navTo = function(screenId) {
+            if(screenId === 'scr-dub') {
+                setupDubbingStage();
+            }
+            document.querySelectorAll('.screen').forEach(scr => scr.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        };
+    </script>
+</body>
+</html>
